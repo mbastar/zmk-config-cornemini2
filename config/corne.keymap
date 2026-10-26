@@ -11,6 +11,7 @@
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/keys.h>
 #include <dt-bindings/zmk/pointing.h>
+#include <dt-bindings/zmk/outputs.h>
 
 #define DEF   0
 #define NAV   1
@@ -21,8 +22,13 @@
 
 /* Layer-taps sit on BSPC (DEL's &ltarw carries its own quick-tap), which you sometimes want to hold down to
    repeat. quick-tap-ms restores that: tap the key, then press-and-hold again
-   within 200 ms and it repeats the tap instead of entering the layer. */
-&lt { quick-tap-ms = <200>; };
+   within 200 ms and it repeats the tap instead of entering the layer.
+   require-prior-idle-ms (mirrored from the Toucan2, 2026-10-26): SYM sits on
+   Backspace, which is pressed mid-typing constantly. With no idle guard the
+   stock flavor commits to the layer on the next keypress and types a symbol
+   instead of a letter. 100 ms = no layer inside a typing roll, still instant
+   after any pause. */
+&lt { quick-tap-ms = <200>; require-prior-idle-ms = <100>; };
 
 /* 42-key matrix; outer columns (0, 11, 12, 23, 24, 35) are unpopulated on the Mini.
    Left:  0-5   12-17  24-29  thumbs 36 37 38
@@ -105,15 +111,23 @@
             hold-trigger-on-release;
         };
 
-        /* Ring + pinky (S ' -> ALT, GUI; L split out to hmra 2026-09-28). Unchanged from the tuning that
-           has been running two weeks. ALT stays fast because option-arrow and
-           option-backspace are mid-flow editing gestures; ' stays fast because
-           it is the only source of Cmd for every left-hand letter. */
+        /* Ring + pinky (S ' -> ALT, GUI; L split out to hmra 2026-09-28). ALT stays
+           fast because option-arrow and option-backspace are mid-flow editing
+           gestures; ' stays fast because it is the only source of Cmd for every
+           left-hand letter.
+
+           hml term 280 -> 350 (Toucan2 2026-09-10, mirrored 2026-10-26). For a
+           balanced cross-hand mod the term only governs same-hand and solo holds
+           -- the intended cross-hand chords resolve on interrupt and never see
+           it. Word-initial "se" after a pause was crossing 280 ms before E
+           released and firing Opt-E (the ´ dead key). hmr stays at 280 on
+           purpose: L+E is cross-hand, so a longer term cannot help it, and ' is
+           almost never solo-held. */
         hml: home_row_mod_left {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
             flavor = "balanced";
-            tapping-term-ms = <280>;
+            tapping-term-ms = <350>;
             quick-tap-ms = <175>;
             require-prior-idle-ms = <150>;
             bindings = <&kp>, <&kp>;
@@ -152,19 +166,26 @@
             hold-trigger-on-release;
         };
 
-        /* Left pinky only (A -> GUI). tap-preferred resolves as HOLD only when
-           the 280 ms term actually expires, no matter what else is pressed --
-           so "an", "and", "man", "a " can no longer become Cmd-N or Cmd-Space.
-           'a' is ~8% of English letters, which is why this one key needs the
-           guard; ' is under 0.3%, which is why the right pinky does not.
-           Cost: Cmd-N/K/P now need a deliberate 280 ms hold on A first. */
+        /* Left pinky only (A -> GUI). tap-preferred resolves as HOLD only when the
+           term actually expires, no matter what else is pressed -- so "an",
+           "and", "man", "a " can no longer become Cmd-N or Cmd-Space. 'a' is ~8%
+           of English letters, which is why this key needs the guard; ' is under
+           0.3%, which is why the right pinky does not.
+
+           Toucan2 retune, mirrored 2026-10-26: the timer is this key's ONLY hold
+           path, so the term is felt on every Cmd -- 230 not 280 (2026-09-10 set
+           200; 2026-09-11 round 2 raised it to 230 after hesitation on 'a'
+           became Cmd). require-prior-idle-ms 150 -> 0: it turned A into an
+           instant tap whenever paste followed typing ("xxav"), and
+           tap-preferred already does the roll protection it was there for.
+           Exposure: an 'a' held 230 ms+ with any key pressed is Cmd. */
         hmlp: home_row_mod_left_pinky {
             compatible = "zmk,behavior-hold-tap";
             #binding-cells = <2>;
             flavor = "tap-preferred";
-            tapping-term-ms = <280>;
+            tapping-term-ms = <230>;
             quick-tap-ms = <175>;
-            require-prior-idle-ms = <150>;
+            require-prior-idle-ms = <0>;
             bindings = <&kp>, <&kp>;
 
             hold-trigger-key-positions = <RIGHT_KEYS RIGHT_THUMB>;
@@ -345,18 +366,22 @@
 
             // reached by holding NAV + SYM together (conditional layer)
             // |     |     |     |     |     |   |     |     |     |     |     |
-            // | BT0 | BT1 | BT2 |BTCLR| STUDIO |  |     |     |     |     |MOUSE|
+            // | BT0 | BT1 | BT2 |BTCLR| STUDIO |  | USB | BLE |     |     |MOUSE|
             // | BOOT|RESET|     |     |BTCLRA| |     |     |     |RESET| BOOT |
             //
             // &bootloader / &sys_reset are SOURCE-SPECIFIC on a split: each one only
             // affects the half it is physically pressed on. Both halves need their own.
             // (Combos are the exception -- a combo always fires on the central/left half.)
+            //
+            // &out USB/BLE (mirrored from the Toucan2) closes the endpoint-mismatch gap:
+            // if the board is on both USB and BLE, ZMK Studio only connects on the
+            // matching endpoint.
 
             bindings = <
-&trans  &trans        &trans        &trans        &trans      &trans            &trans  &trans  &trans  &trans      &trans       &trans
-&trans  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_CLR  &studio_unlock    &trans  &trans  &trans  &trans      &tog MOUSE   &trans
-&trans  &bootloader   &sys_reset    &trans        &trans      &bt BT_CLR_ALL    &trans  &trans  &trans  &sys_reset  &bootloader  &trans
-                                    &trans        &trans      &trans            &trans  &trans  &trans
+&trans  &trans        &trans        &trans        &trans      &trans            &trans        &trans        &trans  &trans      &trans       &trans
+&trans  &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_CLR  &studio_unlock    &out OUT_USB  &out OUT_BLE  &trans  &trans      &tog MOUSE   &trans
+&trans  &bootloader   &sys_reset    &trans        &trans      &bt BT_CLR_ALL    &trans        &trans        &trans  &sys_reset  &bootloader  &trans
+                                    &trans        &trans      &trans            &trans        &trans        &trans
             >;
         };
 
