@@ -234,10 +234,12 @@
             layers = <DEF>;
         }; /* Q + Z */
         dictation {
-            bindings = <&kp F13>;
+            bindings = <&kp LC(LA(F13))>;
             key-positions = <32 33>;
             layers = <DEF>;
-        }; /* , + . -> F13 (Raycast dictation). Was RGUI: VoiceInk listens to
+        }; /* , + . -> Ctrl+Opt+F13 (Superwhisper dictation). macOS 27 stopped
+              firing global hotkeys on a bare F13, so it carries modifiers.
+              Was RGUI: VoiceInk listens to
               bare right-GUI, so every cross-hand Cmd from the `;` home-row mod
               flashed the dictation window. F13 exists on no layer and no board. */
         lpar {
